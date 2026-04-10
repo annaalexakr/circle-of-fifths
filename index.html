@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Circle of Fifths</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Mono:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #f4f1eb;
+    --panel: #ffffff;
+    --border: #ddd8cc;
+    --gold: #8a6010;
+    --gold-light: #a07820;
+    --rust: #b04020;
+    --ivory: #1a1a1a;
+    --dim: #888880;
+    --white-key: #f5f0e8;
+    --black-key: #1a1a22;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--ivory);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  header {
+    text-align: center;
+    padding: 24px 16px 6px;
+  }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.4rem, 4vw, 2.2rem);
+    color: var(--gold);
+    font-weight: 400;
+    letter-spacing: 0.12em;
+  }
+  header p {
+    font-size: 0.6rem;
+    color: var(--dim);
+    margin-top: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+  }
+
+  .main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    gap: 20px;
+    padding: 10px 16px 40px;
+  }
+
+  .wheel-wrap {
+    position: relative;
+    width: min(92vw, 460px);
+    height: min(92vw, 460px);
+  }
+  svg#cof { width: 100%; height: 100%; overflow: visible; }
+
+  .seg-major, .seg-minor { cursor: pointer; transition: filter 0.15s; }
+  .seg-major:hover, .seg-minor:hover { filter: brightness(1.2); }
+  .seg-major.active, .seg-minor.active { filter: brightness(1.45) saturate(1.3); }
+
+  .seg-label {
+    font-family: 'Playfair Display', serif;
+    font-weight: 700;
+    pointer-events: none;
+    dominant-baseline: middle;
+    text-anchor: middle;
+    user-select: none;
+  }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    font-size: 0.58rem;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--dim);
+    margin-top: -6px;
+  }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+  /* Panel */
+  .panel {
+    width: min(92vw, 540px);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+  }
+
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    flex: 1;
+    padding: 12px 8px;
+    font-size: 0.58rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    text-align: center;
+    cursor: pointer;
+    color: var(--dim);
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    background: none;
+    border-top: none; border-left: none; border-right: none;
+    font-family: 'DM Mono', monospace;
+  }
+  .tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+  .tab-content { display: none; padding: 18px 18px 22px; }
+  .tab-content.active { display: block; }
+
+  .panel-key-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    color: var(--gold);
+    letter-spacing: 0.05em;
+  }
+  .panel-key-sub {
+    font-size: 0.58rem;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--dim);
+    margin-top: 2px;
+    margin-bottom: 16px;
+  }
+
+  /* Diatonic grid */
+  .diatonic-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+    margin-bottom: 14px;
+  }
+  .diatonic-card {
+    border-radius: 10px;
+    padding: 8px 3px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    border: 2px solid transparent;
+  }
+  .diatonic-card:active { transform: scale(0.95); }
+  .diatonic-card.selected { box-shadow: 0 4px 14px rgba(0,0,0,0.15); }
+
+  .dc-numeral {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .dc-name {
+    font-size: 0.58rem;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+  .dc-quality {
+    font-size: 0.42rem;
+    margin-top: 3px;
+    opacity: 0.7;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  /* Chord detail */
+  .chord-detail {
+    background: #f8f6f0;
+    border-radius: 12px;
+    padding: 13px 15px;
+    margin-bottom: 13px;
+  }
+  .chord-detail-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.15rem;
+    margin-bottom: 3px;
+  }
+  .chord-detail-function {
+    font-size: 0.57rem;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+    line-height: 1.7;
+  }
+  .chord-notes-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .note-pill {
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    border: 1px solid currentColor;
+  }
+
+  /* Piano */
+  .piano-wrap { width: 100%; overflow: hidden; border-radius: 10px; }
+  .piano {
+    display: flex;
+    position: relative;
+    height: 108px;
+    background: #111118;
+    border-radius: 8px;
+    padding: 0 6px;
+    align-items: flex-start;
+    justify-content: center;
+    overflow: hidden;
+    box-shadow: inset 0 4px 14px rgba(0,0,0,0.55);
+  }
+  .octave { display: flex; position: relative; flex-shrink: 0; }
+  .white-key {
+    width: 29px; height: 98px;
+    background: var(--white-key);
+    border: 1px solid #ccc; border-top: none;
+    border-radius: 0 0 5px 5px;
+    position: relative;
+    box-shadow: 1px 3px 5px rgba(0,0,0,0.28);
+    flex-shrink: 0;
+  }
+  .black-key {
+    width: 19px; height: 60px;
+    background: #1a1a22;
+    border-radius: 0 0 4px 4px;
+    position: absolute; top: 0; z-index: 2;
+    box-shadow: 2px 5px 8px rgba(0,0,0,0.7);
+  }
+  .piano-label {
+    position: absolute; bottom: 4px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 6.5px; font-family: 'DM Mono', monospace;
+    color: rgba(0,0,0,0.45); pointer-events: none; white-space: nowrap;
+  }
+  .piano-label.dark { color: rgba(255,255,255,0.55); font-size: 6px; bottom: 2px; }
+
+  /* Key sig tab */
+  .sig-block {
+    background: #f8f6f0;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    font-size: 0.7rem;
+    line-height: 2;
+  }
+  .sig-block strong { color: var(--ivory); }
+  .sig-block span { color: var(--dim); }
+
+  .chord-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 0; border-bottom: 1px solid var(--border);
+    font-size: 0.67rem;
+  }
+  .cr-numeral { font-family: 'Playfair Display',serif; font-weight: 700; width: 30px; }
+  .cr-name { width: 50px; font-weight: 500; }
+  .cr-notes { color: var(--dim); flex: 1; }
+
+  .numeral-legend {
+    display: flex; gap: 5px; flex-wrap: wrap;
+    margin-top: 11px;
+    font-size: 0.52rem; color: var(--dim);
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .numeral-legend span { display: flex; align-items: center; gap: 3px; }
+  .nl-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+  .empty-state {
+    text-align: center;
+    padding: 32px 0 16px;
+    color: var(--dim);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  /* ── Progressions Panel ── */
+  .prog-panel {
+    width: min(92vw, 540px);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+  }
+  .prog-panel-header {
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .prog-panel-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    color: var(--gold);
+    letter-spacing: 0.05em;
+  }
+  .prog-panel-sub {
+    font-size: 0.58rem;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--dim);
+    margin-top: 2px;
+  }
+
+  /* Category label */
+  .prog-category {
+    padding: 10px 18px 4px;
+    font-size: 0.55rem;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--dim);
+    border-top: 1px solid var(--border);
+    margin-top: 2px;
+  }
+  .prog-category:first-child { border-top: none; margin-top: 0; }
+
+  /* Individual progression card */
+  .prog-card {
+    margin: 0 12px 10px;
+    background: #f8f6f0;
+    border-radius: 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: box-shadow 0.15s;
+    border: 1.5px solid transparent;
+  }
+  .prog-card:active { box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+  .prog-card.expanded { border-color: var(--border); box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+
+  .prog-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .prog-name {
+    font-weight: 600;
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+    margin-bottom: 4px;
+  }
+  .prog-numerals {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-bottom: 5px;
+  }
+  .prog-num-chip {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .prog-actual {
+    font-size: 0.62rem;
+    color: var(--dim);
+    letter-spacing: 0.04em;
+  }
+  .prog-expand-icon {
+    font-size: 0.65rem;
+    color: var(--dim);
+    flex-shrink: 0;
+    margin-top: 2px;
+    transition: transform 0.2s;
+  }
+  .prog-card.expanded .prog-expand-icon { transform: rotate(180deg); }
+
+  .prog-detail {
+    display: none;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .prog-card.expanded .prog-detail { display: block; }
+
+  .prog-resolution {
+    font-size: 0.6rem;
+    color: var(--ivory);
+    line-height: 1.75;
+    margin-bottom: 8px;
+  }
+  .prog-resolution strong { color: var(--gold); }
+
+  .prog-feel {
+    display: inline-block;
+    font-size: 0.52rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    padding: 3px 9px;
+    border-radius: 20px;
+    background: rgba(138,96,16,0.1);
+    color: var(--gold);
+    margin-bottom: 8px;
+  }
+
+  .prog-step-row {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+  .prog-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .prog-step-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.6rem;
+    font-weight: 700;
+  }
+  .prog-step-chord {
+    font-size: 0.62rem;
+    font-weight: 500;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: white;
+    border: 1px solid var(--border);
+  }
+  .prog-arrow {
+    font-size: 0.6rem;
+    color: var(--dim);
+    margin-bottom: 14px;
+  }
+  .bottom-pad { height: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Circle of Fifths</h1>
+  <p>Tap a key to explore its chords</p>
+</header>
+
+<div class="main">
+  <div>
+    <div class="wheel-wrap">
+      <svg id="cof" viewBox="-250 -250 500 500"></svg>
+    </div>
+    <div class="legend">
+      <span><span class="legend-dot" style="background:#c9a030"></span>Major</span>
+      <span><span class="legend-dot" style="background:#b04020"></span>Minor</span>
+      <span><span class="legend-dot" style="background:#aaaaaa"></span>Enharmonic</span>
+    </div>
+  </div>
+
+  <div class="panel" id="mainPanel">
+    <div class="empty-state">Select a key from the circle above</div>
+  </div>
+
+  <div class="prog-panel" id="progPanel" style="display:none">
+    <div class="prog-panel-header">
+      <div class="prog-panel-title">Common Progressions</div>
+      <div class="prog-panel-sub" id="progPanelSub"></div>
+    </div>
+    <div id="progContent"></div>
+  </div>
+</div>
+
+<script>
+// ─── Music Theory Engine ───────────────────────────────────────────────────
+
+const CHROMATIC = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+// Correct enharmonic spelling for each major key
+const KEY_SPELLING = {
+  'C':  ['C','D','E','F','G','A','B'],
+  'G':  ['G','A','B','C','D','E','F#'],
+  'D':  ['D','E','F#','G','A','B','C#'],
+  'A':  ['A','B','C#','D','E','F#','G#'],
+  'E':  ['E','F#','G#','A','B','C#','D#'],
+  'B':  ['B','C#','D#','E','F#','G#','A#'],
+  'F#': ['F#','G#','A#','B','C#','D#','E#'],
+  'Gb': ['Gb','Ab','Bb','Cb','Db','Eb','F'],
+  'Db': ['Db','Eb','F','Gb','Ab','Bb','C'],
+  'Ab': ['Ab','Bb','C','Db','Eb','F','G'],
+  'Eb': ['Eb','F','G','Ab','Bb','C','D'],
+  'Bb': ['Bb','C','D','Eb','F','G','A'],
+  'F':  ['F','G','A','Bb','C','D','E'],
+};
+
+// I ii iii IV V vi vii°
+const QUALITIES  = ['Major','minor','minor','Major','Major','minor','dim'];
+const NUMERALS   = ['I','ii','iii','IV','V','vi','vii°'];
+const INTERVALS  = { Major:[0,4,7], minor:[0,3,7], dim:[0,3,6] };
+const DEG_COLORS = ['#c9962a','#4a7a5a','#5a6aa0','#b06030','#8a4a90','#2a8090','#999990'];
+const DEG_BG     = ['rgba(201,150,42,0.12)','rgba(74,122,90,0.12)','rgba(90,106,160,0.12)',
+                    'rgba(176,96,48,0.12)','rgba(138,74,144,0.12)','rgba(42,128,144,0.12)','rgba(153,153,144,0.12)'];
+
+const DEGREE_FN = [
+  'Tonic — home, the chord everything resolves to.',
+  'Supertonic — often leads to V, builds gentle tension.',
+  'Mediant — connects I and IV, gives color and movement.',
+  'Subdominant — departure from home, open and anticipatory.',
+  'Dominant — highest tension, strongly wants to resolve to I.',
+  'Submediant — the relative minor feel, emotional and reflective.',
+  'Leading tone — unstable diminished, resolves up to I.',
+];
+
+function noteIdx(n) {
+  const special = {'Cb':11,'B#':0,'E#':5,'Fb':4};
+  return special[n] !== undefined ? special[n] : CHROMATIC.indexOf(n);
+}
+
+function getDiatonicChords(spellingKey) {
+  const sp = KEY_SPELLING[spellingKey];
+  if (!sp) return null;
+  return sp.map((root, i) => {
+    const q = QUALITIES[i];
+    const rootI = noteIdx(root);
+    const notes = INTERVALS[q].map(semis => {
+      const ci = (rootI + semis) % 12;
+      return sp.find(n => noteIdx(n) === ci) || CHROMATIC[ci];
+    });
+    return { numeral: NUMERALS[i], quality: q, root, notes };
+  });
+}
+
+const KEY_SIGS = {
+  'C':{acc:0},'G':{acc:1,sharps:['F#']},'D':{acc:2,sharps:['F#','C#']},
+  'A':{acc:3,sharps:['F#','C#','G#']},'E':{acc:4,sharps:['F#','C#','G#','D#']},
+  'B':{acc:5,sharps:['F#','C#','G#','D#','A#']},
+  'F#':{acc:6,sharps:['F#','C#','G#','D#','A#','E#']},
+  'Gb':{acc:6,flats:['Bb','Eb','Ab','Db','Gb','Cb']},
+  'Db':{acc:5,flats:['Bb','Eb','Ab','Db','Gb']},
+  'Ab':{acc:4,flats:['Bb','Eb','Ab','Db']},
+  'Eb':{acc:3,flats:['Bb','Eb','Ab']},
+  'Bb':{acc:2,flats:['Bb','Eb']},'F':{acc:1,flats:['Bb']},
+  'Am':{acc:0},'Em':{acc:1,sharps:['F#']},'Bm':{acc:2,sharps:['F#','C#']},
+  'F#m':{acc:3,sharps:['F#','C#','G#']},'C#m':{acc:4,sharps:['F#','C#','G#','D#']},
+  'G#m':{acc:5,sharps:['F#','C#','G#','D#','A#']},
+  'D#m':{acc:6,sharps:['F#','C#','G#','D#','A#','E#']},
+  'Abm':{acc:4,flats:['Bb','Eb','Ab','Db']},'Ebm':{acc:6,flats:['Bb','Eb','Ab','Db','Gb','Cb']},
+  'Bbm':{acc:5,flats:['Bb','Eb','Ab','Db','Gb']},'Fm':{acc:4,flats:['Bb','Eb','Ab','Db']},
+  'Cm':{acc:3,flats:['Bb','Eb','Ab']},'Gm':{acc:2,flats:['Bb','Eb']},'Dm':{acc:1,flats:['Bb']},
+};
+
+const MAJOR_KEYS = ['C','G','D','A','E','B','F#/Gb','Db','Ab','Eb','Bb','F'];
+const MINOR_KEYS = ['A','E','B','F#','C#','G#/Ab','Eb/D#','Bb','F','C','G','D'];
+
+// Map each circle key → spelling key to use for diatonic generation
+const MAJ_SPELLING = {
+  'C':'C','G':'G','D':'D','A':'A','E':'E','B':'B',
+  'F#/Gb':'F#','Db':'Db','Ab':'Ab','Eb':'Eb','Bb':'Bb','F':'F'
+};
+// Relative major spelling key for each minor key shown on circle
+const MIN_TO_REL_MAJ_SPELLING = {
+  'A':'C','E':'G','B':'D','F#':'A','C#':'E','G#/Ab':'B',
+  'Eb/D#':'Gb','Bb':'Db','F':'Ab','C':'Eb','G':'Bb','D':'F'
+};
+const REL_MINOR_DISPLAY = {
+  'C':'Am','G':'Em','D':'Bm','A':'F#m','E':'C#m','B':'G#m',
+  'F#/Gb':'D#m / Ebm','Db':'Bbm','Ab':'Fm','Eb':'Cm','Bb':'Gm','F':'Dm'
+};
+const REL_MAJOR_DISPLAY = {
+  'A':'C','E':'G','B':'D','F#':'A','C#':'E','G#/Ab':'B / Gb',
+  'Eb/D#':'F# / Gb','Bb':'Db','F':'Ab','C':'Eb','G':'Bb','D':'F'
+};
+
+// ─── SVG Circle ───────────────────────────────────────────────────────────────
+
+const svg = document.getElementById('cof');
+const R_OUTER=228, R_MID=158, R_CENTER=54;
+const COUNT=12, SLICE=(2*Math.PI)/COUNT, OFFSET=-Math.PI/2-SLICE/2;
+const COL_MAJ='#c9a030', COL_MIN='#b04020', COL_ENH='#aaaaaa';
+const COL_ACT_MAJ='#e8c040', COL_ACT_MIN='#e07050';
+
+function polar(r,a){ return [r*Math.cos(a),r*Math.sin(a)]; }
+function arcPath(r1,r2,a1,a2){
+  const [x1,y1]=polar(r1,a1),[x2,y2]=polar(r1,a2);
+  const [x3,y3]=polar(r2,a2),[x4,y4]=polar(r2,a1);
+  return `M${x1} ${y1} A${r1} ${r1} 0 0 1 ${x2} ${y2} L${x3} ${y3} A${r2} ${r2} 0 0 0 ${x4} ${y4}Z`;
+}
+function midPt(r,a){ return polar(r,a+SLICE/2); }
+
+function buildCircle(){
+  function ring(r,c,w){
+    const el=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    el.setAttribute('cx',0);el.setAttribute('cy',0);el.setAttribute('r',r);
+    el.setAttribute('fill','none');el.setAttribute('stroke',c);el.setAttribute('stroke-width',w);
+    svg.appendChild(el);
+  }
+  for(let i=0;i<COUNT;i++){
+    const a1=OFFSET+i*SLICE, a2=a1+SLICE;
+    const maj=MAJOR_KEYS[i], min=MINOR_KEYS[i];
+    const eM=maj.includes('/'), em=min.includes('/');
+
+    // Major
+    const mp=document.createElementNS('http://www.w3.org/2000/svg','path');
+    mp.setAttribute('d',arcPath(R_MID,R_OUTER,a1,a2));
+    mp.setAttribute('fill',eM?COL_ENH:COL_MAJ);
+    mp.setAttribute('stroke','#f4f1eb');mp.setAttribute('stroke-width','1.2');
+    mp.classList.add('seg-major');mp.dataset.key=maj;
+    mp.addEventListener('click',()=>selectKey(maj,'major',mp));
+    svg.appendChild(mp);
+
+    const [lx,ly]=midPt(R_MID+(R_OUTER-R_MID)*0.5,a1);
+    const ml=document.createElementNS('http://www.w3.org/2000/svg','text');
+    ml.setAttribute('x',lx);ml.setAttribute('y',ly);
+    ml.setAttribute('fill',eM?'#555':'#2a1800');
+    ml.setAttribute('font-size',eM?'9':'14');
+    ml.classList.add('seg-label');
+    if(eM){
+      const [p0,p1]=maj.split('/');
+      const t1=document.createElementNS('http://www.w3.org/2000/svg','tspan');
+      t1.setAttribute('x',lx);t1.setAttribute('dy','-6');t1.textContent=p0;
+      const t2=document.createElementNS('http://www.w3.org/2000/svg','tspan');
+      t2.setAttribute('x',lx);t2.setAttribute('dy','13');t2.textContent=p1;
+      ml.appendChild(t1);ml.appendChild(t2);
+    } else { ml.textContent=maj; }
+    svg.appendChild(ml);
+
+    // Minor
+    const mnp=document.createElementNS('http://www.w3.org/2000/svg','path');
+    mnp.setAttribute('d',arcPath(R_CENTER+2,R_MID,a1,a2));
+    mnp.setAttribute('fill',em?COL_ENH:COL_MIN);
+    mnp.setAttribute('stroke','#f4f1eb');mnp.setAttribute('stroke-width','1.2');
+    mnp.classList.add('seg-minor');mnp.dataset.key=min;
+    mnp.addEventListener('click',()=>selectKey(min,'minor',mnp));
+    svg.appendChild(mnp);
+
+    const [mx,my]=midPt((R_CENTER+2+R_MID)*0.5,a1);
+    const mll=document.createElementNS('http://www.w3.org/2000/svg','text');
+    mll.setAttribute('x',mx);mll.setAttribute('y',my);
+    mll.setAttribute('fill',em?'#ccc':'#ffe8e0');
+    mll.setAttribute('font-size',em?'7':'10');
+    mll.classList.add('seg-label');
+    if(em){
+      const [p0,p1]=min.split('/');
+      const t1=document.createElementNS('http://www.w3.org/2000/svg','tspan');
+      t1.setAttribute('x',mx);t1.setAttribute('dy','-5');t1.textContent=p0+'m';
+      const t2=document.createElementNS('http://www.w3.org/2000/svg','tspan');
+      t2.setAttribute('x',mx);t2.setAttribute('dy','11');t2.textContent=p1+'m';
+      mll.appendChild(t1);mll.appendChild(t2);
+    } else { mll.textContent=min+'m'; }
+    svg.appendChild(mll);
+  }
+
+  const cc=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  cc.setAttribute('cx',0);cc.setAttribute('cy',0);cc.setAttribute('r',R_CENTER);
+  cc.setAttribute('fill','#e8e4dc');cc.setAttribute('stroke','#ccc');cc.setAttribute('stroke-width','1');
+  svg.appendChild(cc);
+  const ct=document.createElementNS('http://www.w3.org/2000/svg','text');
+  ct.setAttribute('x',0);ct.setAttribute('y',0);
+  ct.setAttribute('text-anchor','middle');ct.setAttribute('dominant-baseline','middle');
+  ct.setAttribute('fill','#aaa');ct.setAttribute('font-size','8');
+  ct.setAttribute('font-family','DM Mono,monospace');ct.setAttribute('letter-spacing','2');
+  ct.textContent='5ths';svg.appendChild(ct);
+
+  ring(R_OUTER,'#e0dcd4',1);
+  ring(R_MID,'#f4f1eb',2.5);
+  ring(R_CENTER+2,'#e0dcd4',1);
+}
+
+// ─── Piano ────────────────────────────────────────────────────────────────────
+
+const WHITE=['C','D','E','F','G','A','B'];
+const BLACKS=[{n:'C#',a:0},{n:'D#',a:1},{n:'F#',a:3},{n:'G#',a:4},{n:'A#',a:5}];
+
+function buildPiano(colorMap){
+  const wrap=document.createElement('div');
+  wrap.className='piano-wrap';
+  const piano=document.createElement('div');
+  piano.className='piano';
+  for(let oct=0;oct<2;oct++){
+    const od=document.createElement('div');
+    od.className='octave';
+    od.style.cssText=`position:relative;width:${7*29}px;flex-shrink:0`;
+    WHITE.forEach(n=>{
+      const wk=document.createElement('div');
+      wk.className='white-key';
+      if(colorMap[n]) wk.style.background=colorMap[n];
+      if(colorMap[n]){
+        const lb=document.createElement('div');
+        lb.className='piano-label';
+        lb.textContent=n;
+        wk.appendChild(lb);
+      }
+      od.appendChild(wk);
+    });
+    BLACKS.forEach(({n,a})=>{
+      const bk=document.createElement('div');
+      bk.className='black-key';
+      bk.style.background=colorMap[n]||'#1a1a22';
+      bk.style.left=(a*29+20)+'px';
+      if(colorMap[n]){
+        const lb=document.createElement('div');
+        lb.className='piano-label dark';
+        lb.textContent=n;
+        bk.appendChild(lb);
+      }
+      od.appendChild(bk);
+    });
+    piano.appendChild(od);
+  }
+  wrap.appendChild(piano);
+  return wrap;
+}
+
+function chordColorMap(notes, color) {
+  const map = {};
+  notes.forEach((n,i)=>{
+    const ci = noteIdx(n);
+    const cn = CHROMATIC[ci];
+    const alpha = i===0 ? '' : 'aa';
+    map[cn] = color + alpha;
+    map[n]  = color + alpha;
+  });
+  // root always fully opaque
+  map[CHROMATIC[noteIdx(notes[0])]] = color;
+  return map;
+}
+
+// ─── State ────────────────────────────────────────────────────────────────────
+
+let curKey=null, curType=null, curDeg=0, curChords=null;
+
+// ─── Render ───────────────────────────────────────────────────────────────────
+
+function chordSymbol(c){
+  return c.root + (c.quality==='minor'?'m':c.quality==='dim'?'°':'');
+}
+
+function renderPanel(){
+  const panel=document.getElementById('mainPanel');
+  if(!curKey){ panel.innerHTML='<div class="empty-state">Select a key from the circle above</div>'; return; }
+
+  const isMaj = curType==='major';
+  const dispKey = curKey.replace('/','·');
+
+  // Get spelling key
+  const spellingKey = isMaj
+    ? MAJ_SPELLING[curKey]
+    : MIN_TO_REL_MAJ_SPELLING[curKey];
+
+  const chords = getDiatonicChords(spellingKey);
+  curChords = chords;
+  if(!chords){ panel.innerHTML='<div class="empty-state">Chords unavailable</div>'; return; }
+
+  const sel = chords[curDeg];
+  const selColor = DEG_COLORS[curDeg];
+  const cmap = chordColorMap(sel.notes, selColor);
+
+  // Key sig
+  const sigKey = isMaj ? spellingKey : curKey.split('/')[0]+'m';
+  const sig = KEY_SIGS[sigKey] || {acc:0};
+  const accStr = sig.acc===0 ? 'No sharps or flats'
+    : sig.sharps ? `${sig.acc} sharp${sig.acc>1?'s':''}: ${sig.sharps.join(', ')}`
+    : `${sig.acc} flat${sig.acc>1?'s':''}: ${sig.flats.join(', ')}`;
+
+  const relLabel = isMaj
+    ? `Relative minor: ${REL_MINOR_DISPLAY[curKey]||'—'}`
+    : `Relative major: ${REL_MAJOR_DISPLAY[curKey]||'—'}`;
+
+  const scaleNotes = (KEY_SPELLING[spellingKey]||[]).join(' – ');
+
+  panel.innerHTML = `
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('chords',this)">Key Chords</button>
+      <button class="tab" onclick="switchTab('keysig',this)">Key Signature</button>
+    </div>
+
+    <div class="tab-content active" id="tab-chords">
+      <div class="panel-key-name">${dispKey} ${isMaj?'Major':'minor'}</div>
+      <div class="panel-key-sub">7 Diatonic Chords — tap any to see it on the piano</div>
+
+      <div class="diatonic-grid">
+        ${chords.map((c,i)=>`
+          <div onclick="selectDegree(${i})" style="
+            border-radius:10px;padding:8px 3px 10px;text-align:center;cursor:pointer;
+            background:${DEG_BG[i]};color:${DEG_COLORS[i]};
+            border:2px solid ${i===curDeg?DEG_COLORS[i]:'transparent'};
+            box-shadow:${i===curDeg?'0 3px 12px rgba(0,0,0,0.14)':'none'};
+            transition:all 0.15s;
+          ">
+            <div style="font-family:'Playfair Display',serif;font-size:0.78rem;font-weight:700;line-height:1;margin-bottom:4px">${c.numeral}</div>
+            <div style="font-size:0.6rem;font-weight:500">${chordSymbol(c)}</div>
+            <div style="font-size:0.42rem;margin-top:3px;opacity:0.7;text-transform:uppercase;letter-spacing:0.06em">${c.quality}</div>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="chord-detail">
+        <div class="chord-detail-name" style="color:${selColor}">
+          ${chordSymbol(sel)}
+          <span style="font-size:0.72rem;color:var(--dim);font-family:'DM Mono',monospace;margin-left:6px">${sel.numeral} · ${sel.quality}</span>
+        </div>
+        <div class="chord-detail-function">${DEGREE_FN[curDeg]}</div>
+        <div class="chord-notes-row">
+          ${sel.notes.map((n,i)=>`
+            <span class="note-pill" style="color:${selColor};border-color:${selColor};background:${selColor}18">
+              ${i===0?'Root':i===1?(sel.quality!=='Major'?'♭3rd':'3rd'):'5th'}: ${n}
+            </span>
+          `).join('')}
+        </div>
+      </div>
+
+      <div id="pianoSlot"></div>
+
+      <div class="numeral-legend">
+        ${chords.map((c,i)=>`
+          <span>
+            <span class="nl-dot" style="background:${DEG_COLORS[i]}"></span>
+            ${c.numeral}=${chordSymbol(c)}
+          </span>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-keysig">
+      <div class="panel-key-name">${dispKey} ${isMaj?'Major':'minor'}</div>
+      <div class="panel-key-sub">Key Signature &amp; Scale</div>
+
+      <div class="sig-block">
+        <strong>Accidentals:</strong> <span>${accStr}</span><br>
+        <strong>${relLabel.split(':')[0]}:</strong> <span>${relLabel.split(':')[1]}</span><br>
+        <strong>Scale notes:</strong> <span>${scaleNotes}</span>
+      </div>
+
+      <div class="panel-key-sub" style="margin-top:14px;margin-bottom:6px">All 7 chords</div>
+      ${chords.map((c,i)=>`
+        <div class="chord-row">
+          <span class="cr-numeral" style="color:${DEG_COLORS[i]}">${c.numeral}</span>
+          <span class="cr-name">${chordSymbol(c)}</span>
+          <span class="cr-notes">${c.notes.join(' – ')}</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  document.getElementById('pianoSlot').appendChild(buildPiano(cmap));
+  renderProgressions(chords);
+}
+
+function switchTab(name,btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+window.selectDegree = function(i){
+  curDeg=i; renderPanel();
+};
+
+// ─── Key selection ────────────────────────────────────────────────────────────
+
+function selectKey(keyName, type, el){
+  document.querySelectorAll('.seg-major.active,.seg-minor.active').forEach(e=>{
+    e.classList.remove('active');
+    e.setAttribute('fill', e.classList.contains('seg-major')
+      ? (e.dataset.key.includes('/')?COL_ENH:COL_MAJ)
+      : (e.dataset.key.includes('/')?COL_ENH:COL_MIN));
+  });
+  el.classList.add('active');
+  el.setAttribute('fill', type==='major'?COL_ACT_MAJ:COL_ACT_MIN);
+  curKey=keyName; curType=type; curDeg=0;
+  renderPanel();
+  document.getElementById('mainPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// ─── Progressions Data ───────────────────────────────────────────────────────
+// Each progression uses degree indices (0=I, 1=ii, 2=iii, 3=IV, 4=V, 5=vi, 6=vii°)
+
+const PROGRESSION_CATEGORIES = [
+  {
+    name: 'The Classics',
+    progs: [
+      {
+        name: 'The I–V–vi–IV',
+        degrees: [0,4,5,3],
+        feel: 'Uplifting · Anthemic',
+        description: 'The most common progression in pop music. V creates tension that resolves beautifully to vi (a surprise — we expect I), then IV opens it up before returning home.',
+        resolution: '<strong>V → vi</strong> is a "deceptive cadence" — the ear expects V to go to I, so landing on vi feels emotional and surprising. <strong>IV → I</strong> is a "plagal cadence," warm and hymn-like.',
+      },
+      {
+        name: 'The I–IV–V',
+        degrees: [0,3,4],
+        feel: 'Classic · Driving',
+        description: 'The foundation of blues, rock, and country. Three chords, infinite songs. V always wants to pull back to I — that tension and release is the engine of Western music.',
+        resolution: '<strong>IV → V</strong> builds anticipation. <strong>V → I</strong> is the "authentic cadence," the strongest resolution in tonal music — total arrival home.',
+      },
+      {
+        name: 'The I–IV–V–I',
+        degrees: [0,3,4,0],
+        feel: 'Complete · Resolved',
+        description: 'The full cadential journey. Departure (IV), tension (V), arrival home (I). The final I lands with total finality. Used in everything from Bach to rock.',
+        resolution: '<strong>V → I</strong> at the end is the defining resolution of tonal harmony. The leading tone in V (the 7th scale degree) pulls upward into the root of I.',
+      },
+      {
+        name: 'The ii–V–I',
+        degrees: [1,4,0],
+        feel: 'Jazz · Smooth',
+        description: 'The most important progression in jazz. ii prepares V, V resolves to I. This cycle of tension and release underpins thousands of jazz standards.',
+        resolution: '<strong>ii → V</strong>: the ii chord (supertonic) pre-dominates, strengthening the pull toward V. <strong>V → I</strong>: the dominant resolution. Jazz musicians treat this as one seamless motion.',
+      },
+    ]
+  },
+  {
+    name: 'Minor-Flavored & Emotional',
+    progs: [
+      {
+        name: 'The vi–IV–I–V',
+        degrees: [5,3,0,4],
+        feel: 'Emotional · Pop Ballad',
+        description: 'Starts on vi (the relative minor), giving a melancholic opening that resolves through IV and I before V creates forward momentum. Extremely common in ballads.',
+        resolution: '<strong>vi → IV</strong> is a smooth descent. <strong>I → V</strong> at the end avoids full resolution, keeping tension — great for verses that need to flow into a chorus.',
+      },
+      {
+        name: 'The I–vi–IV–V',
+        degrees: [0,5,3,4],
+        feel: '50s · Nostalgic',
+        description: 'The "50s progression." Found in doo-wop, early rock and roll, and countless pop songs. The vi in second position adds a wistful quality before the classic IV–V resolution.',
+        resolution: '<strong>I → vi</strong> is a "deceptive" move, sliding from major to its relative minor. The subsequent <strong>IV–V–I</strong> (implied return) is the engine of the entire cycle.',
+      },
+      {
+        name: 'The I–V–vi–iii–IV',
+        degrees: [0,4,5,2,3],
+        feel: 'Epic · Cinematic',
+        description: 'A descending bass line disguised as Roman numerals. The iii chord (mediant) is the surprise — rarely used in pop, but here it bridges vi down to IV with gorgeous smoothness.',
+        resolution: '<strong>vi → iii</strong> is an unusual move — both are minor, giving a mysterious quality. <strong>iii → IV</strong> has a half-step pull in the bass that feels inevitable once you hear it.',
+      },
+      {
+        name: 'The vi–V–IV–III',
+        degrees: [5,4,3,2],
+        feel: 'Flamenco · Dramatic',
+        description: 'A descending progression using the Phrygian-flavored III (major chord on the 3rd degree). Common in flamenco, metal, and dramatic film scores. The III is borrowed from the parallel minor.',
+        resolution: '<strong>IV → III</strong> (major) is the key move — III major doesn\'t exist naturally in the major key, making it sound bold and unexpected, like a sudden shaft of light.',
+      },
+    ]
+  },
+  {
+    name: 'Resolution & Cadence Patterns',
+    progs: [
+      {
+        name: 'Authentic Cadence: V–I',
+        degrees: [4,0],
+        feel: 'Final · Conclusive',
+        description: 'The strongest resolution in tonal music. The dominant chord (V) contains the leading tone — the 7th scale degree — which is only a half step below the tonic and pulls urgently upward.',
+        resolution: '<strong>V → I</strong>: The 7th scale degree (leading tone) resolves up by a half step to the tonic. The 4th scale degree in V resolves down by a half step. Both voices moving by semitone creates maximum pull.',
+      },
+      {
+        name: 'Deceptive Cadence: V–vi',
+        degrees: [4,5],
+        feel: 'Surprising · Emotional',
+        description: 'The ear expects V to go to I. Landing on vi instead is a "deceptive cadence" — the resolution happens, but to the relative minor. Produces a bittersweet, emotional effect.',
+        resolution: '<strong>V → vi</strong>: Same leading tone resolution, but the bass lands on vi instead of I. Because vi shares two notes with I, it feels like a partial resolution — arrived, but not quite home.',
+      },
+      {
+        name: 'Plagal Cadence: IV–I',
+        degrees: [3,0],
+        feel: 'Hymnal · Warm',
+        description: 'The "Amen cadence" — the sound of hymns ending. Softer and warmer than V–I. There&#39;s no leading tone pulling up; instead the subdominant gently releases back to tonic.',
+        resolution: '<strong>IV → I</strong>: The 4th degree of the scale (in IV) descends by a whole step to the 3rd of I. The movement is smooth and gravitational rather than urgent. Feels like a sigh.',
+      },
+      {
+        name: 'Half Cadence: I–V',
+        degrees: [0,4],
+        feel: 'Open · Question',
+        description: 'Ends on V instead of I, leaving a question in the air. Feels unfinished — perfect for ending a verse or phrase that needs to flow into the next section.',
+        resolution: '<strong>I → V</strong>: Moving away from home creates instability. Ending here is like a sentence ending with a question mark. The listener leans forward, waiting for the answer (I).',
+      },
+      {
+        name: 'Circle Progression: I–IV–vii°–iii–vi–ii–V–I',
+        degrees: [0,3,6,2,5,1,4,0],
+        feel: 'Baroque · Full Circle',
+        description: 'A complete cycle through all diatonic chords, each moving down a fifth (or up a fourth). Common in Baroque music and jazz. Covers every chord in the key in one sweeping motion.',
+        resolution: 'Each chord resolves down a fifth to the next: <strong>IV→vii°→iii→vi→ii→V→I</strong>. This is the circle of fifths in action — each step is a miniature V–I resolution.',
+      },
+    ]
+  },
+  {
+    name: 'Extended & Modern',
+    progs: [
+      {
+        name: 'The I–iii–IV–V',
+        degrees: [0,2,3,4],
+        feel: 'Country · Folk',
+        description: 'Using iii in place of vi gives a brighter, more major-key feel. The mediant (iii) shares two notes with I, making the transition smooth while the progression climbs steadily toward V.',
+        resolution: '<strong>I → iii</strong>: iii shares the 3rd and 5th of I, so it\'s nearly the same chord — an elegant sidestep. <strong>iii → IV</strong>: a half-step rise in the bass that propels forward.',
+      },
+      {
+        name: 'The IV–I–V–vi',
+        degrees: [3,0,4,5],
+        feel: 'Anthemic · Reversed',
+        description: 'The I–V–vi–IV rotation, starting from IV. Same four chords, different emotional arc — opens on IV (departure), lands on I briefly, pushes through V, and settles on the emotional vi.',
+        resolution: 'Same chords as the I–V–vi–IV but the rotation changes the narrative. Starting away from home and arriving at vi (rather than returning to I) leaves the phrase open and yearning.',
+      },
+      {
+        name: 'The I–ii–IV–I',
+        degrees: [0,1,3,0],
+        feel: 'Folk · Grounded',
+        description: 'A gentle loop through the supertonic (ii) before IV. The ii chord softens what would otherwise be a direct I–IV jump, adding a stepwise quality to the bass motion.',
+        resolution: '<strong>I → ii</strong>: smooth stepwise bass motion upward. <strong>ii → IV</strong>: another smooth step, creating a rising sequence. <strong>IV → I</strong>: the warm plagal resolution brings it home.',
+      },
+      {
+        name: 'The I–V–IV (Rock Loop)',
+        degrees: [0,4,3],
+        feel: 'Rock · Circular',
+        description: 'A three-chord loop that doesn\'t fully resolve — great for verses and grooves. Unlike I–IV–V, this version backtracks from V to IV, subverting the expected V–I resolution.',
+        resolution: '<strong>V → IV</strong> is an "anti-cadence" — deliberately avoiding the resolution to I keeps the groove moving without settling. Perfect for riff-based music that thrives on momentum.',
+      },
+    ]
+  },
+];
+
+// ─── Render Progressions ──────────────────────────────────────────────────────
+
+function renderProgressions(chords) {
+  const panel = document.getElementById('progPanel');
+  const sub = document.getElementById('progPanelSub');
+  const content = document.getElementById('progContent');
+  if (!chords) { panel.style.display='none'; return; }
+
+  panel.style.display = 'block';
+  sub.textContent = `In ${curKey.replace('/','·')} ${curType==='major'?'Major':'minor'} — tap any progression to expand`;
+
+  let html = '';
+  PROGRESSION_CATEGORIES.forEach((cat, ci) => {
+    html += `<div class="prog-category">${cat.name}</div>`;
+    cat.progs.forEach((prog, pi) => {
+      const id = `prog-${ci}-${pi}`;
+      // Build actual chord names from degrees
+      const actualChords = prog.degrees.map(d => chordSymbol(chords[d]));
+      const numerals = prog.degrees.map(d => chords[d].numeral);
+
+      html += `
+        <div class="prog-card" id="${id}" onclick="toggleProg('${id}')">
+          <div class="prog-card-top">
+            <div style="flex:1">
+              <div class="prog-name">${prog.name}</div>
+              <div class="prog-numerals">
+                ${numerals.map((n,i)=>`
+                  <span class="prog-num-chip" style="background:${DEG_BG[prog.degrees[i]]};color:${DEG_COLORS[prog.degrees[i]]}">${n}</span>
+                  ${i < numerals.length-1 ? '<span style="color:var(--dim);font-size:0.65rem;align-self:center">→</span>' : ''}
+                `).join('')}
+              </div>
+              <div class="prog-actual">${actualChords.join(' → ')}</div>
+            </div>
+            <div class="prog-expand-icon">▼</div>
+          </div>
+          <div class="prog-detail">
+            <span class="prog-feel">${prog.feel}</span>
+            <div class="prog-resolution" style="margin-bottom:8px">${prog.description}</div>
+            <div class="prog-resolution"><strong>Why it works:</strong> ${prog.resolution}</div>
+            <div class="prog-step-row">
+              ${prog.degrees.map((d,i)=>`
+                <div class="prog-step">
+                  <div class="prog-step-num" style="color:${DEG_COLORS[d]}">${chords[d].numeral}</div>
+                  <div class="prog-step-chord" style="border-color:${DEG_COLORS[d]}20;color:${DEG_COLORS[d]}">${chordSymbol(chords[d])}</div>
+                </div>
+                ${i < prog.degrees.length-1 ? '<div class="prog-arrow">→</div>' : ''}
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    });
+  });
+  html += '<div class="bottom-pad"></div>';
+  content.innerHTML = html;
+}
+
+window.toggleProg = function(id) {
+  const card = document.getElementById(id);
+  card.classList.toggle('expanded');
+};
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+buildCircle();
+</script>
+</body>
+</html>
